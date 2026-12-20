@@ -88,6 +88,7 @@ tr[data-n]{cursor:pointer}
    <button class="mic" id="mic">🎤 声で操作: オフ</button>
    <label><input type="checkbox" id="auto" checked> 自動で読み上げ</label>
    <label>速さ <input type="range" id="rate" min="0.7" max="1.5" step="0.1" value="1.0"></label>
+   <label>声 <select id="voiceSel" style="font:inherit;padding:4px 6px;border-radius:8px;border:1px solid var(--line)"></select></label>
    <span class="heard" id="heard"></span>
   </div>
   <div class="hint">声の合図：「OK」「NG」「保留」「もう一回」「戻る」「スキップ」</div>
@@ -222,7 +223,33 @@ function pron(s){return String(s).replace(/ch(\d+)/gi,"チャンネル$1").repla
 function spell(w){return String(w).replace(/^([+\-−])/,(m)=>m==="+"?"プラス":"マイナス").split("").join(" ")}
 function speech(r){return `線番 ${spell(r.w)}。${pron(r.fd)}の、${pron(r.ft)}から、${pron(r.td)}の、${pron(r.tt)}。`}
 let jaVoice=null;
-function pickVoice(){const v=speechSynthesis.getVoices().filter(x=>/^ja/i.test(x.lang));jaVoice=v.find(x=>/Kyoko|Hattori|O-Ren|Haruka|Nanami|Ayumi|Sayaka|Ichiro/i.test(x.name))||v[0]||null}
+function voiceScore(x){
+ // 数字が大きいほど自然な声。機種・ブラウザによって種類はバラバラなので、名前の特徴で優先順位をつける
+ if(/Natural|Neural|Online \(Natural\)/i.test(x.name)) return 100;   // Edgeの高品質な声（Nanami, Keitaなど）
+ if(/Google/i.test(x.name)) return 90;                               // Chromeのネット経由の声
+ if(/Siri|Enhanced|Premium/i.test(x.name)) return 85;                 // iPhone/iPadの高品質な声
+ if(/Kyoko|O-Ren|Otoya/i.test(x.name)) return 70;                     // iOS/macOS標準
+ if(/Nanami|Haruka|Ichiro|Ayumi|Sayaka|Hattori/i.test(x.name)) return 50; // Windows標準（やや機械的）
+ return 30;
+}
+function jaVoices(){return speechSynthesis.getVoices().filter(x=>/^ja/i.test(x.lang))}
+function pickVoice(){
+ const v=jaVoices();
+ const saved=localStorage.getItem("doutsu_voice");
+ const found=saved&&v.find(x=>x.voiceURI===saved);
+ if(found){ jaVoice=found; }
+ else { jaVoice=[...v].sort((a,b)=>voiceScore(b)-voiceScore(a))[0]||null; }
+ fillVoiceSel(v);
+}
+function fillVoiceSel(v){
+ const sel=$("voiceSel"); if(!sel) return;
+ if(sel.options.length===v.length && v.length) return; // 変化なければ作り直さない（選択中が消えるのを防ぐ）
+ sel.innerHTML="";
+ v.sort((a,b)=>voiceScore(b)-voiceScore(a)).forEach(x=>{
+  const o=document.createElement("option"); o.value=x.voiceURI; o.textContent=x.name; sel.appendChild(o);
+ });
+ if(jaVoice) sel.value=jaVoice.voiceURI;
+}
 if("speechSynthesis" in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
 let speaking=false;
 function say(t,cb){
@@ -266,6 +293,10 @@ function startRec(){
   try{rec.start()}catch(_){rec=null}
 }
 function stopRec(){ if(rec){const r=rec;rec=null;r.onend=null;try{r.stop()}catch(_){}} }
+if($("voiceSel")) $("voiceSel").onchange=()=>{
+  const v=jaVoices().find(x=>x.voiceURI===$("voiceSel").value);
+  if(v){ jaVoice=v; localStorage.setItem("doutsu_voice",v.voiceURI); say("この声で読み上げます"); }
+};
 $("mic").onclick=()=>{
   if(!SR){alert("この端末のブラウザは声の聞き取りに対応していません。ChromeかEdge（iPadはSafari）で開いてください。");return}
   micOn=!micOn; $("mic").classList.toggle("on",micOn); $("mic").textContent=micOn?"🎤 声で操作: オン":"🎤 声で操作: オフ";
