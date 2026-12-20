@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>同通チェック</title>
+<style>
+:root{--ok:#1e8e3e;--ng:#d93025;--hold:#e37400;--ink:#1f2933;--mute:#6b7785;--line:#d8dee6;--bg:#f4f6f9;--blue:#1f3864}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","Meiryo",sans-serif;background:var(--bg);color:var(--ink);-webkit-tap-highlight-color:transparent}
+header{background:var(--blue);color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:700}
+header select,header button{font:inherit;font-size:15px;padding:6px 10px;border-radius:8px;border:0}
+header label{font-size:14px;display:flex;align-items:center;gap:4px}
+.prog{flex:1;min-width:160px}
+.bar{height:10px;background:#ffffff44;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:#7ddc95;width:0}
+.progt{font-size:13px;margin-bottom:3px}
+main{max-width:1100px;margin:0 auto;padding:14px}
+.card{background:#fff;border-radius:16px;padding:18px 22px;box-shadow:0 2px 8px #0001}
+.top{display:flex;justify-content:space-between;color:var(--mute);font-size:15px;gap:8px;flex-wrap:wrap}
+.wire{font-size:clamp(48px,9vw,96px);font-weight:800;letter-spacing:.04em;margin:6px 0 0;line-height:1.1}
+.sig{font-size:20px;color:var(--mute);min-height:28px}
+.flow{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:stretch;margin:16px 0}
+.box{border:2px solid var(--line);border-radius:14px;padding:12px 16px;background:#fafbfc}
+.box small{color:var(--mute);font-size:14px}
+.dev{font-size:clamp(26px,5vw,44px);font-weight:800;line-height:1.15;word-break:break-all}
+.term{font-size:clamp(22px,4.2vw,36px);font-weight:700;color:var(--blue);margin-top:4px;word-break:break-all}
+.pg{font-size:15px;color:var(--mute);margin-top:6px}
+.arrow{display:flex;align-items:center;font-size:44px;color:var(--mute)}
+.note{background:#fff3cd;border-radius:10px;padding:8px 12px;font-size:17px;margin-bottom:10px}
+.rem{background:#e8f0fe;border-radius:10px;padding:8px 12px;font-size:16px;margin-bottom:10px;color:#1f3864}
+.status{font-size:18px;font-weight:700;margin-bottom:8px;min-height:26px}
+.s-OK{color:var(--ok)}.s-NG{color:var(--ng)}.s-保留{color:var(--hold)}
+.btns{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.btns button{font:inherit;font-size:22px;font-weight:700;padding:20px 6px;border-radius:14px;border:0;color:#fff;cursor:pointer}
+.btns button:active{transform:scale(.97)}
+.b-ok{background:var(--ok);grid-column:span 2}.b-ng{background:var(--ng)}.b-hold{background:var(--hold)}
+.b-sub{background:#5f6b7a}
+@media(max-width:700px){.btns{grid-template-columns:repeat(3,1fr)}.b-ok{grid-column:span 3}.flow{grid-template-columns:1fr}.arrow{justify-content:center;transform:rotate(90deg);height:36px}}
+.voice{display:flex;gap:12px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.mic{font:inherit;font-size:18px;font-weight:700;padding:12px 18px;border-radius:12px;border:2px solid var(--blue);background:#fff;color:var(--blue);cursor:pointer}
+.mic.on{background:var(--blue);color:#fff}
+.heard{color:var(--mute);font-size:15px}
+.hint{color:var(--mute);font-size:13px;margin-top:8px}
+details{margin-top:14px;background:#fff;border-radius:14px;padding:10px 16px;box-shadow:0 2px 8px #0001}
+summary{cursor:pointer;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+td,th{border-bottom:1px solid var(--line);padding:6px 6px;text-align:left}
+tr.cur{outline:3px solid #1f386466}
+tr.r-OK td{background:#e6f4ea}tr.r-NG td{background:#fce8e6}tr.r-保留 td{background:#fef3e0}
+tr[data-n]{cursor:pointer}
+.set{display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:center;margin-top:8px;font-size:14px}
+.set input{font:inherit;padding:6px;border:1px solid var(--line);border-radius:8px;width:100%}
+.syn{font-size:13px;color:var(--mute)}
+</style></head><body>
+<header>
+ <h1 id="ttl">同通チェック</h1>
+ <div class="prog"><div class="progt" id="progt"></div><div class="bar"><i id="bar"></i></div></div>
+ <select id="grp"></select>
+ <label><input type="checkbox" id="onlyun" checked>未チェックのみ</label>
+ <label><input type="checkbox" id="onlyq">要確認のみ</label>
+</header>
+<main>
+ <div class="syn" id="syn2" style="margin-bottom:6px"></div>
+ <div class="card" id="picker" hidden><h2 style="margin-top:0">図面を選んでください</h2><div id="plist"></div><div class="set"><span>シートのリンク</span><input id="plink" placeholder="行き先表のスプレッドシートのリンクを貼る"></div><button class="mic" id="popen" style="margin-top:8px">開く</button><div class="syn" id="pmsg"></div></div>
+ <div id="app">
+ <div class="card">
+  <div class="top"><span id="grpname"></span><span id="pos"></span></div>
+  <div class="wire" id="wire">—</div>
+  <div class="sig" id="sig"></div>
+  <div class="flow">
+   <div class="box"><small>FROM</small><div class="dev" id="fd"></div><div class="term" id="ft"></div><div class="pg" id="fp"></div></div>
+   <div class="arrow">➜</div>
+   <div class="box"><small>TO</small><div class="dev" id="td"></div><div class="term" id="tt"></div><div class="pg" id="tp"></div></div>
+  </div>
+  <div class="note" id="note" hidden></div>
+  <div class="rem" id="rem" hidden></div>
+  <div class="status" id="status"></div>
+  <div class="btns">
+   <button class="b-ok" id="bOK">OK（次へ）</button>
+   <button class="b-ng" id="bNG">NG</button>
+   <button class="b-hold" id="bHold">保留</button>
+   <button class="b-sub" id="bRep">もう一回</button>
+   <button class="b-sub" id="bBack">戻る</button>
+   <button class="b-sub" id="bSkip" style="grid-column:span 2">スキップ</button>
+   <button class="b-sub" id="bClear" style="grid-column:span 2">この行をクリア</button>
+  </div>
+  <div class="voice">
+   <button class="mic" id="mic">🎤 声で操作: オフ</button>
+   <label><input type="checkbox" id="auto" checked> 自動で読み上げ</label>
+   <label>速さ <input type="range" id="rate" min="0.7" max="1.5" step="0.1" value="1.0"></label>
+   <span class="heard" id="heard"></span>
+  </div>
+  <div class="hint">声の合図：「OK」「NG」「保留」「もう一回」「戻る」「スキップ」</div>
+ </div>
+ <details><summary>一覧・設定</summary>
+  <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+   <button class="mic" id="sync">スプレッドシートと同期</button>
+   <button class="mic" id="pick">別の図面を開く</button>
+   <button class="mic" id="csv">結果をCSVで保存</button>
+   <button class="mic" id="reset" style="border-color:#d93025;color:#d93025">この端末の記録を消す</button>
+  </div>
+  <div class="syn" id="syn"></div>
+  <div id="list"></div>
+ </details>
+ </div>
+</main>
+<script>
+// ===== 設定（Code.gs をデプロイしたら、この API に /exec のURLを入れる）=====
+const API_DEFAULT="";
+// =============================================================================
+const $=id=>document.getElementById(id);
+const qs=new URLSearchParams(location.search);
+const G=JSON.parse(localStorage.getItem("doutsu_global")||"{}");
+if(qs.get("api")) G.api=qs.get("api");
+if(qs.get("k")) G.tok=qs.get("k");
+const API=G.api||API_DEFAULT, TOK=G.tok||"";
+localStorage.setItem("doutsu_global",JSON.stringify(G));
+const SID=qs.get("id")||"";
+let rows=[],res={},queue=[],title="";
+const KEY="doutsu_"+SID, QKEY="doutsu_q_"+SID;
+let view=[],idx=0;
+function setSyn(t){$("syn").textContent=t;$("syn2").textContent=t}
+const fmtT=()=>new Date().toLocaleString("ja-JP",{hour12:false});
+function saveLocal(){ if(!SID) return; localStorage.setItem(KEY,JSON.stringify(res)); localStorage.setItem(QKEY,JSON.stringify(queue)); }
+async function api(payload){
+  if(!API) throw new Error("API未設定");
+  const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({token:TOK,...payload})});
+  return r.json();
+}
+// ---- 起動
+async function boot(){
+  if(!SID){ openPicker(); return; }
+  $("app").hidden=false; $("picker").hidden=true;
+  res=JSON.parse(localStorage.getItem(KEY)||"{}"); queue=JSON.parse(localStorage.getItem(QKEY)||"[]");
+  const cache=localStorage.getItem(KEY+"_rows");
+  if(cache){ try{ const c=JSON.parse(cache); rows=c.rows; title=c.title; applyRows(); }catch(_){} }
+  await pull(true);
+  setInterval(()=>{flush()},15000); addEventListener("online",()=>flush());
+  setInterval(()=>{ if(!queue.length) pull(false) },90000);
+}
+function applyRows(){
+  $("ttl").textContent="同通チェック "+(title||"").replace(/^同通チェック_行き先表_?/,"");
+  document.title=$("ttl").textContent;
+  const groups=[...new Set(rows.map(r=>r.g))];
+  const cur=$("grp").value;
+  $("grp").innerHTML='<option value="">すべての機器</option>'+groups.map(g=>`<option>${g}</option>`).join(""); $("grp").value=cur;
+  show(false);
+}
+function parseRows(v){
+  return v.filter(r=>r[0]!=="").map(r=>({n:+r[0],g:r[1],w:r[2],s:r[3],fd:r[4],ft:r[5],td:r[6],tt:r[7],fp:r[8],tp:r[9],note:r[10],v:r[12],t:r[13],rem:r[15]||""}));
+}
+async function pull(first){
+  if(!API){ setSyn("窓口(API)が未設定です。この端末内だけに保存します。"); return; }
+  try{
+    await flush();
+    const j=await api({action:"get",id:SID}); if(!j.ok) throw new Error(j.error);
+    title=j.title; rows=parseRows(j.rows);
+    localStorage.setItem(KEY+"_rows",JSON.stringify({title,rows}));
+    const pend=new Set(queue.map(q=>q.no));
+    rows.forEach(r=>{ if(pend.has(r.n)) return; if(r.v){res[r.n]={v:r.v,t:r.t||""}} else delete res[r.n]; });
+    saveLocal(); setSyn("シートから読み込みました "+fmtT()); applyRows();
+  }catch(e){ setSyn("読み込めません（"+e.message+"）。通信を確認してください。"+(rows.length?"保存済みの表で続けられます。":"")); if(first&&!rows.length) $("wire").textContent="読み込みできません"; }
+}
+let flushing=false;
+async function flush(){
+  if(!API||flushing||!queue.length) return; flushing=true;
+  try{
+    const items=queue.slice();
+    const j=await api({action:"set",id:SID,items:items});
+    if(j&&j.ok){ queue.splice(0,items.length); setSyn("同期済み "+fmtT()); } else setSyn("同期エラー: "+(j&&j.error||"不明"));
+  }catch(e){ setSyn("同期できません（通信を確認）。記録は端末に残っています（未送信 "+queue.length+"件）。"); }
+  saveLocal(); flushing=false;
+}
+function enqueue(n,v,t){ queue=queue.filter(q=>q.no!==n); queue.push({no:n,value:v,time:t}); saveLocal(); flush(); }
+// ---- ピッカー
+async function openPicker(){
+  $("app").hidden=true; $("picker").hidden=false; $("ttl").textContent="同通チェック";
+  if(!API||!TOK){ $("pmsg").textContent="アプリのリンクに合言葉(k)がありません。配られたリンクから開いてください。"; }
+  else try{ const j=await api({action:"index"}); if(!j.ok) throw new Error(j.error);
+    $("plist").innerHTML=j.sheets.map(s=>`<button class="mic" style="display:block;width:100%;text-align:left;margin:6px 0" data-id="${s.id}">${s.name.replace(/^同通チェック_行き先表_?/,"")||s.name}</button>`).join("")||"（図面がまだありません）";
+    $("plist").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.id));
+  }catch(e){ $("pmsg").textContent="一覧を読み込めません: "+e.message; }
+}
+function go(id){ const u=new URL(location.href); u.searchParams.set("id",id); u.searchParams.delete("k"); u.searchParams.delete("api"); location.href=u.toString(); }
+$("popen").onclick=()=>{ const m=($("plink").value.match(/\/d\/([A-Za-z0-9_-]{20,})/)||$("plink").value.match(/^([A-Za-z0-9_-]{20,})$/)); if(!m){$("pmsg").textContent="リンクからシートIDを読み取れません";return} go(m[1]); };
+$("pick").onclick=()=>{ const u=new URL(location.href); u.searchParams.delete("id"); location.href=u.toString(); };
+// ---- 表示
+function buildView(){
+  const g=$("grp").value, un=$("onlyun").checked, q=$("onlyq").checked;
+  view=rows.filter(r=>(!g||r.g===g)&&(!un||!res[r.n])&&(!q||r.note));
+  if(idx>=view.length) idx=Math.max(0,view.length-1);
+}
+function progress(){
+  const done=rows.filter(r=>res[r.n]).length, ok=rows.filter(r=>res[r.n]&&res[r.n].v==="OK").length;
+  $("progt").textContent=`完了 ${done}/${rows.length}（OK ${ok}）`;
+  $("bar").style.width=(rows.length?100*done/rows.length:0)+"%";
+}
+function show(speak){
+  buildView(); progress();
+  const r=view[idx];
+  if(!r){ $("wire").textContent=rows.length?"🎉 該当なし":"—"; ["sig","fd","ft","fp","td","tt","tp","grpname","pos","status"].forEach(i=>$(i).textContent=""); $("note").hidden=true; $("rem").hidden=true; renderList(); return;}
+  $("grpname").textContent=r.g; $("pos").textContent=`通番 ${r.n} ／ 表示中 ${idx+1}/${view.length}`;
+  $("wire").textContent=r.w; $("sig").textContent=r.s;
+  $("fd").textContent=r.fd; $("ft").textContent=r.ft; $("fp").textContent="図面p"+r.fp;
+  $("td").textContent=r.td; $("tt").textContent=r.tt; $("tp").textContent="図面p"+r.tp;
+  $("note").hidden=!r.note; $("note").textContent="要確認："+r.note;
+  $("rem").hidden=!r.rem; $("rem").textContent="長さ・仕様："+r.rem;
+  const c=res[r.n]; $("status").innerHTML=c?`<span class="s-${c.v}">記録: ${c.v}（${c.t}）</span>`:"";
+  renderList();
+  if(speak&&$("auto").checked) say(speech(r));
+}
+function renderList(){
+  const g=$("grp").value;
+  $("list").innerHTML="<table><tr><th>通番</th><th>線番</th><th>FROM</th><th>TO</th><th>結果</th></tr>"+
+   rows.filter(r=>!g||r.g===g).map(r=>{const c=res[r.n];const cur=view[idx]&&view[idx].n===r.n;
+    return `<tr data-n="${r.n}" class="${c?"r-"+c.v:""} ${cur?"cur":""}"><td>${r.n}</td><td>${r.w}</td><td>${r.fd} ${r.ft}</td><td>${r.td} ${r.tt}</td><td>${c?c.v:""}</td></tr>`}).join("")+"</table>";
+  $("list").querySelectorAll("tr[data-n]").forEach(tr=>tr.onclick=()=>{
+    const n=+tr.dataset.n; $("onlyun").checked=false; buildView(); idx=Math.max(0,view.findIndex(r=>r.n===n)); show(true);});
+}
+// ---- 読み上げ（長さ・仕様は読まない）
+function pron(s){return String(s).replace(/ch(\d+)/gi,"チャンネル$1").replace(/\bSIG\b/g,"シグ").replace(/[−]/g,"マイナス").replace(/\+/g,"プラス").replace(/-/g,"の").replace(/[()（）]/g," ").replace(/\//g," スラッシュ ")}
+function spell(w){return String(w).replace(/^([+\-−])/,(m)=>m==="+"?"プラス":"マイナス").split("").join(" ")}
+function speech(r){return `線番 ${spell(r.w)}。${pron(r.fd)}の、${pron(r.ft)}から、${pron(r.td)}の、${pron(r.tt)}。`}
+let jaVoice=null;
+function pickVoice(){const v=speechSynthesis.getVoices().filter(x=>/^ja/i.test(x.lang));jaVoice=v.find(x=>/Kyoko|Hattori|O-Ren|Haruka|Nanami|Ayumi|Sayaka|Ichiro/i.test(x.name))||v[0]||null}
+if("speechSynthesis" in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+let speaking=false;
+function say(t,cb){
+  if(!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t);
+  u.lang="ja-JP"; if(jaVoice) u.voice=jaVoice; u.rate=+$("rate").value;
+  speaking=true; stopRec();
+  const done=()=>{speaking=false; if(micOn) startRec(); cb&&cb()};
+  u.onend=done; u.onerror=done; speechSynthesis.speak(u);
+}
+// ---- 記録
+function put(v){ const r=view[idx]; if(!r) return; const t=fmtT(); res[r.n]={v,t}; enqueue(r.n,v,t); }
+function act(kind){
+  const r=view[idx]; if(!r) return;
+  if(kind==="OK"||kind==="NG"||kind==="保留"){ put(kind);
+    if($("onlyun").checked){ show(true); } else { idx=Math.min(idx+1,view.length-1); show(true); } }
+  else if(kind==="skip"){ idx=Math.min(idx+1,view.length-1); show(true); }
+  else if(kind==="back"){ idx=Math.max(idx-1,0); show(true); }
+  else if(kind==="rep"){ say(speech(r)); }
+  else if(kind==="clear"){ delete res[r.n]; enqueue(r.n,"",""); show(false); }
+}
+$("bOK").onclick=()=>act("OK");$("bNG").onclick=()=>act("NG");$("bHold").onclick=()=>act("保留");
+$("bRep").onclick=()=>act("rep");$("bBack").onclick=()=>act("back");$("bSkip").onclick=()=>act("skip");$("bClear").onclick=()=>act("clear");
+document.addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+ const m={"Enter":"OK","o":"OK","n":"NG","h":"保留","r":"rep","b":"back","ArrowLeft":"back","ArrowRight":"skip"};if(m[e.key]){act(m[e.key]);e.preventDefault()}});
+// ---- 声
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,micOn=false;
+const norm=s=>s.toLowerCase().replace(/[\s、。,.!！?？ー〜～]/g,"").replace(/[ァ-ン]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+const CMD=[["OK",["ok","おけ","おっけ","おーけ","おうけい","はい","よし","よろし","いいです","いいよ"]],["NG",["ng","えぬじ","えぬじー","だめ","ちがう","違う","駄目","ばつ"]],["保留",["保留","ほりゅう","ほりゅー"]],["rep",["もういっかい","もう一回","もう一度","もういちど","りぴ","くりかえ","繰り返","もういっぺん","もう1回"]],["back",["もどる","戻る","もどって","まえ","前"]],["skip",["すきっぷ","スキップ","つぎ","次","とばす","ぱす"]]];
+function handle(text){
+  const t=norm(text); $("heard").textContent="聞き取り: "+text;
+  for(const [k,ws] of CMD){ if(ws.some(w=>t.includes(norm(w)))){ act(k); return; } }
+}
+function startRec(){
+  if(!SR||!micOn||rec||speaking) return;
+  rec=new SR(); rec.lang="ja-JP"; rec.continuous=true; rec.interimResults=false;
+  rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal) handle(e.results[i][0].transcript)}};
+  rec.onerror=e=>{ if(e.error==="not-allowed"||e.error==="service-not-allowed"){micOn=false;$("mic").classList.remove("on");$("mic").textContent="🎤 マイクが許可されていません";} };
+  rec.onend=()=>{rec=null; if(micOn&&!speaking) setTimeout(startRec,250)};
+  try{rec.start()}catch(_){rec=null}
+}
+function stopRec(){ if(rec){const r=rec;rec=null;r.onend=null;try{r.stop()}catch(_){}} }
+$("mic").onclick=()=>{
+  if(!SR){alert("この端末のブラウザは声の聞き取りに対応していません。ChromeかEdge（iPadはSafari）で開いてください。");return}
+  micOn=!micOn; $("mic").classList.toggle("on",micOn); $("mic").textContent=micOn?"🎤 声で操作: オン":"🎤 声で操作: オフ";
+  micOn?startRec():stopRec();
+  if(micOn) say("声の操作をオンにしました。");
+};
+$("sync").onclick=()=>pull(false);
+$("csv").onclick=()=>{
+  const h="通番,機器グループ,線番,信号名,FROM機器,FROM端子,TO機器,TO端子,結果,日時\n";
+  const b=rows.map(r=>[r.n,r.g,r.w,r.s,r.fd,r.ft,r.td,r.tt,(res[r.n]||{}).v||"",(res[r.n]||{}).t||""].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+h+b],{type:"text/csv"}));a.download="同通チェック結果.csv";a.click();
+};
+$("reset").onclick=()=>{if(confirm("この端末に保存した記録を消します（未送信の分も消えます）。スプレッドシート側は消えません。よろしいですか？")){Object.keys(res).forEach(k=>delete res[k]);queue=[];saveLocal();show(false)}};
+["grp","onlyun","onlyq"].forEach(i=>$(i).onchange=()=>{idx=0;show(true)});
+boot();
+</script></body></html>
