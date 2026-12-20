@@ -54,6 +54,7 @@ tr[data-n]{cursor:pointer}
 </style></head><body>
 <header>
  <h1 id="ttl">同通チェック</h1>
+ <span style="font-size:11px;opacity:.6" id="buildver">v2026-12-20c</span>
  <div class="prog"><div class="progt" id="progt"></div><div class="bar"><i id="bar"></i></div></div>
  <select id="grp"></select>
  <label><input type="checkbox" id="onlyun" checked>未チェックのみ</label>
@@ -278,11 +279,21 @@ function say(t,cb){
 // ---- 記録
 function put(v){ const r=view[idx]; if(!r) return; const t=fmtT(); res[r.n]={v,t}; enqueue(r.n,v,t); }
 function act(kind){
+  // ---- 「戻る」で直前の行を表示している間の操作 ----
+  if(pinnedN!=null){
+    const r=rows.find(x=>x.n===pinnedN); if(!r){ pinnedN=null; show(true); return; }
+    if(kind==="OK"||kind==="NG"||kind==="保留"){ const t=fmtT(); res[r.n]={v:kind,t}; enqueue(r.n,kind,t); pinnedN=null; show(true); return; }
+    if(kind==="clear"){ delete res[r.n]; enqueue(r.n,"",""); show(true); return; }
+    if(kind==="rep"){ say(speech(r)); return; }
+    if(kind==="back"){ if(history.length) pinnedN=history.pop(); show(true); return; }
+    if(kind==="skip"){ pinnedN=null; show(true); return; }
+    return;
+  }
   const r=view[idx]; if(!r) return;
-  if(kind==="OK"||kind==="NG"||kind==="保留"){ put(kind);
+  if(kind==="OK"||kind==="NG"||kind==="保留"){ history.push(r.n); put(kind);
     if($("onlyun").checked){ show(true); } else { idx=Math.min(idx+1,view.length-1); show(true); } }
-  else if(kind==="skip"){ idx=Math.min(idx+1,view.length-1); show(true); }
-  else if(kind==="back"){ idx=Math.max(idx-1,0); show(true); }
+  else if(kind==="skip"){ history.push(r.n); idx=Math.min(idx+1,view.length-1); show(true); }
+  else if(kind==="back"){ if(history.length){ pinnedN=history.pop(); } else { idx=Math.max(idx-1,0); } show(true); }
   else if(kind==="rep"){ say(speech(r)); }
   else if(kind==="clear"){ delete res[r.n]; enqueue(r.n,"",""); show(false); }
 }
