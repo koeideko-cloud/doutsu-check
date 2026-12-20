@@ -54,7 +54,7 @@ tr[data-n]{cursor:pointer}
 </style></head><body>
 <header>
  <h1 id="ttl">同通チェック</h1>
- <span style="font-size:11px;opacity:.6" id="buildver">v2026-12-20d</span>
+ <span style="font-size:11px;opacity:.6" id="buildver">v2026-12-20e</span>
  <div class="prog"><div class="progt" id="progt"></div><div class="bar"><i id="bar"></i></div></div>
  <select id="grp"></select>
  <label><input type="checkbox" id="onlyun" checked>未チェックのみ</label>
@@ -92,7 +92,7 @@ tr[data-n]{cursor:pointer}
    <label>声 <select id="voiceSel" style="font:inherit;padding:4px 6px;border-radius:8px;border:1px solid var(--line)"></select></label>
    <span class="heard" id="heard"></span>
   </div>
-  <div class="hint">声の合図：「OK」「NG」「保留」「もう一回」「戻る」「スキップ」</div>
+  <div class="hint">声の合図：「OK」「NG」「保留」「もう一回」「戻る」「スキップ」／「通番3」のように言うとその行へ直接移動</div>
  </div>
  <details><summary>一覧・設定</summary>
   <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
@@ -307,8 +307,15 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null,micOn=false;
 const norm=s=>s.toLowerCase().replace(/[\s、。,.!！?？ー〜～]/g,"").replace(/[ァ-ン]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
 const CMD=[["OK",["ok","おけ","おっけ","おーけ","おうけい","はい","よし","よろし","いいです","いいよ"]],["NG",["ng","えぬじ","えぬじー","だめ","ちがう","違う","駄目","ばつ"]],["保留",["保留","ほりゅう","ほりゅー"]],["rep",["もういっかい","もう一回","もう一度","もういちど","りぴ","くりかえ","繰り返","もういっぺん","もう1回"]],["back",["もどる","戻る","もどって","まえ","前"]],["skip",["すきっぷ","スキップ","つぎ","次","とばす","ぱす"]]];
+function gotoN(n){
+  const r=rows.find(x=>x.n===n);
+  if(!r){ say("通番"+n+"は見つかりません"); return; }
+  pinnedN=n; show(true);
+}
 function handle(text){
   const t=norm(text); $("heard").textContent="聞き取り: "+text;
+  const mj=t.match(/通番(\d+)/)||t.match(/^(\d+)番目?$/)||t.match(/^(\d+)$/);
+  if(mj){ gotoN(parseInt(mj[1],10)); return; }
   for(const [k,ws] of CMD){ if(ws.some(w=>t.includes(norm(w)))){ act(k); return; } }
 }
 function startRec(){
