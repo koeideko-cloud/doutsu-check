@@ -219,7 +219,18 @@ function renderList(){
     const n=+tr.dataset.n; $("onlyun").checked=false; buildView(); idx=Math.max(0,view.findIndex(r=>r.n===n)); show(true);});
 }
 // ---- 読み上げ（長さ・仕様は読まない）
-function pron(s){return String(s).replace(/ch(\d+)/gi,"チャンネル$1").replace(/\bSIG\b/g,"シグ").replace(/[−]/g,"マイナス").replace(/\+/g,"プラス").replace(/-/g,"の").replace(/[()（）]/g," ").replace(/\//g," スラッシュ ")}
+function numReading(n){
+ if(n===0) return "ゼロ";
+ const d=["","いち","に","さん","よん","ご","ろく","なな","はち","きゅう"];
+ const sen=["","せん","にせん","さんぜん","よんせん","ごせん","ろくせん","ななせん","はっせん","きゅうせん"];
+ const hyaku=["","ひゃく","にひゃく","さんびゃく","よんひゃく","ごひゃく","ろっぴゃく","ななひゃく","はっぴゃく","きゅうひゃく"];
+ let s=""; const th=Math.floor(n/1000); n%=1000; const h=Math.floor(n/100); n%=100; const t=Math.floor(n/10); const o=n%10;
+ if(th) s+=sen[th]; if(h) s+=hyaku[h];
+ if(t===1) s+="じゅう"; else if(t>1) s+=d[t]+"じゅう";
+ if(o) s+=d[o];
+ return s||"ゼロ";
+}
+function pron(s){return String(s).replace(/ch(\d+)/gi,"チャンネル$1").replace(/\bSIG\b/g,"シグ").replace(/[−]/g,"マイナス").replace(/\+/g,"プラス").replace(/-/g,"の").replace(/[()（）]/g," ").replace(/\//g," スラッシュ ").replace(/\d+/g,m=>numReading(parseInt(m,10)))}
 function spell(w){return String(w).replace(/^([+\-−])/,(m)=>m==="+"?"プラス":"マイナス").split("").join(" ")}
 function speech(r){return `線番 ${spell(r.w)}。${pron(r.fd)}の、${pron(r.ft)}から、${pron(r.td)}の、${pron(r.tt)}。`}
 let jaVoice=null;
