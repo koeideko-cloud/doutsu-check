@@ -120,6 +120,7 @@ const SID=qs.get("id")||"";
 let rows=[],res={},queue=[],title="";
 const KEY="doutsu_"+SID, QKEY="doutsu_q_"+SID;
 let view=[],idx=0;
+let history=[],pinnedN=null; // 直前に判定した行の履歴（「戻る」で確実に戻れるように）
 function setSyn(t){$("syn").textContent=t;$("syn2").textContent=t}
 const fmtT=()=>new Date().toLocaleString("ja-JP",{hour12:false});
 function saveLocal(){ if(!SID) return; localStorage.setItem(KEY,JSON.stringify(res)); localStorage.setItem(QKEY,JSON.stringify(queue)); }
@@ -198,9 +199,11 @@ function progress(){
 }
 function show(speak){
   buildView(); progress();
-  const r=view[idx];
+  let r;
+  if(pinnedN!=null){ r=rows.find(x=>x.n===pinnedN); if(!r) pinnedN=null; }
+  if(pinnedN==null) r=view[idx];
   if(!r){ $("wire").textContent=rows.length?"🎉 該当なし":"—"; ["sig","fd","ft","fp","td","tt","tp","grpname","pos","status"].forEach(i=>$(i).textContent=""); $("note").hidden=true; $("rem").hidden=true; renderList(); return;}
-  $("grpname").textContent=r.g; $("pos").textContent=`通番 ${r.n} ／ 表示中 ${idx+1}/${view.length}`;
+  $("grpname").textContent=r.g; $("pos").textContent=pinnedN!=null?`通番 ${r.n} ／ 前の行を確認中（もう一度OK等を押すと先に進みます）`:`通番 ${r.n} ／ 表示中 ${idx+1}/${view.length}`;
   $("wire").textContent=r.w; $("sig").textContent=r.s;
   $("fd").textContent=r.fd; $("ft").textContent=r.ft; $("fp").textContent="図面p"+r.fp;
   $("td").textContent=r.td; $("tt").textContent=r.tt; $("tp").textContent="図面p"+r.tp;
@@ -212,11 +215,12 @@ function show(speak){
 }
 function renderList(){
   const g=$("grp").value;
+  const curN=pinnedN!=null?pinnedN:(view[idx]&&view[idx].n);
   $("list").innerHTML="<table><tr><th>通番</th><th>線番</th><th>FROM</th><th>TO</th><th>結果</th></tr>"+
-   rows.filter(r=>!g||r.g===g).map(r=>{const c=res[r.n];const cur=view[idx]&&view[idx].n===r.n;
+   rows.filter(r=>!g||r.g===g).map(r=>{const c=res[r.n];const cur=curN===r.n;
     return `<tr data-n="${r.n}" class="${c?"r-"+c.v:""} ${cur?"cur":""}"><td>${r.n}</td><td>${r.w}</td><td>${r.fd} ${r.ft}</td><td>${r.td} ${r.tt}</td><td>${c?c.v:""}</td></tr>`}).join("")+"</table>";
   $("list").querySelectorAll("tr[data-n]").forEach(tr=>tr.onclick=()=>{
-    const n=+tr.dataset.n; $("onlyun").checked=false; buildView(); idx=Math.max(0,view.findIndex(r=>r.n===n)); show(true);});
+    const n=+tr.dataset.n; pinnedN=null; $("onlyun").checked=false; buildView(); idx=Math.max(0,view.findIndex(r=>r.n===n)); show(true);});
 }
 // ---- 読み上げ（長さ・仕様は読まない）
 function numReading(n){
