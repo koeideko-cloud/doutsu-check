@@ -51,10 +51,20 @@ tr[data-n]{cursor:pointer}
 .set{display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:center;margin-top:8px;font-size:14px}
 .set input{font:inherit;padding:6px;border:1px solid var(--line);border-radius:8px;width:100%}
 .syn{font-size:13px;color:var(--mute)}
+.drawbox{margin:14px 0}
+.dtabs{display:flex;gap:8px;margin-bottom:6px}
+.dtabs button{font:inherit;font-size:14px;padding:7px 16px;border-radius:8px;border:2px solid var(--blue);background:#fff;color:var(--blue);cursor:pointer}
+.dtabs button.on{background:var(--blue);color:#fff}
+.dmsg{font-size:13px;color:var(--mute);margin-bottom:6px}
+.dview{border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none;background:#dde2e8;height:min(58vh,520px);position:relative}
+.dstage{position:absolute;top:0;left:0;transform-origin:0 0}
+.dstage img{display:block;max-width:none;-webkit-user-drag:none;user-select:none}
+.dstage svg{position:absolute;top:0;left:0;pointer-events:none}
+.dhint{font-size:12px;color:var(--mute);margin-top:4px;text-align:right}
 </style></head><body>
 <header>
  <h1 id="ttl">同通チェック</h1>
- <span style="font-size:11px;opacity:.6" id="buildver">v2026-12-20e</span>
+ <span style="font-size:11px;opacity:.6" id="buildver">v2026-12-20f</span>
  <div class="prog"><div class="progt" id="progt"></div><div class="bar"><i id="bar"></i></div></div>
  <select id="grp"></select>
  <label><input type="checkbox" id="onlyun" checked>未チェックのみ</label>
@@ -72,6 +82,17 @@ tr[data-n]{cursor:pointer}
    <div class="box"><small>FROM</small><div class="dev" id="fd"></div><div class="term" id="ft"></div><div class="pg" id="fp"></div></div>
    <div class="arrow">➜</div>
    <div class="box"><small>TO</small><div class="dev" id="td"></div><div class="term" id="tt"></div><div class="pg" id="tp"></div></div>
+  </div>
+  <div class="drawbox" id="drawbox" hidden>
+   <div class="dtabs" id="dtabs"></div>
+   <div class="dmsg" id="dmsg"></div>
+   <div class="dview" id="dview">
+    <div class="dstage" id="dstage">
+     <img id="dimg">
+     <svg id="dsvg" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+   </div>
+   <div class="dhint">指2本でズーム・1本で移動／ダブルタップで全体表示に戻る</div>
   </div>
   <div class="note" id="note" hidden></div>
   <div class="rem" id="rem" hidden></div>
@@ -137,9 +158,114 @@ async function boot(){
   res=JSON.parse(localStorage.getItem(KEY)||"{}"); queue=JSON.parse(localStorage.getItem(QKEY)||"[]");
   const cache=localStorage.getItem(KEY+"_rows");
   if(cache){ try{ const c=JSON.parse(cache); rows=c.rows; title=c.title; applyRows(); }catch(_){} }
+  zoomer=mkZoomer($("dview"),$("dstage"));
+  loadAssetsCache();
   await pull(true);
+  pullAssets();
   setInterval(()=>{flush()},15000); addEventListener("online",()=>flush());
   setInterval(()=>{ if(!queue.length) pull(false) },90000);
+}
+// ---- 図面ハイライト（座標・画像データ）
+let assets=null, curWhich="from", curPage=null, lastShownN=null, zoomer=null;
+function assetsKey(){ return "doutsu_assets_"+SID; }
+function loadAssetsCache(){
+  const c=localStorage.getItem(assetsKey());
+  if(c){ try{ assets=JSON.parse(c); }catch(_){} }
+}
+async function pullAssets(){
+  if(!API||!SID) return;
+  try{
+    const j=await api({action:"assets",id:SID});
+    if(j&&j.ok){ assets={pages:j.pages,nets:j.nets}; try{ localStorage.setItem(assetsKey(),JSON.stringify(assets)); }catch(_){ /* 図面データが大きく端末に保存しきれない場合は、保存せず毎回読み込む */ } setPage(curWhich); }
+    else if(j&&j.error){ $("dmsg").textContent=j.error; }
+  }catch(e){ /* オフライン：キャッシュ済みassetsがあればそれを使う */ }
+}
+function mkZoomer(view,stage){
+  let scale=1,tx=0,ty=0,fitScale=1,lastW=0,lastH=0;
+  const pts=new Map(); let start=null;
+  function apply(){ stage.style.transform=`translate(${tx}px,${ty}px) scale(${scale})`; }
+  function fit(w,h){
+    lastW=w; lastH=h; if(!w||!h) return;
+    const r=view.getBoundingClientRect();
+    fitScale=Math.min(r.width/w,r.height/h)||1;
+    scale=fitScale; tx=(r.width-w*scale)/2; ty=(r.height-h*scale)/2; apply();
+  }
+  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+  view.addEventListener("pointerdown",e=>{
+    view.setPointerCapture(e.pointerId); pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    start={scale,tx,ty,pts:new Map(pts)};
+  });
+  view.addEventListener("pointermove",e=>{
+    if(!pts.has(e.pointerId)||!start) return;
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const ids=[...pts.keys()];
+    if(ids.length===1){
+      const p0=start.pts.get(ids[0]), p1=pts.get(ids[0]); if(!p0) return;
+      tx=start.tx+(p1.x-p0.x); ty=start.ty+(p1.y-p0.y); apply();
+    }else if(ids.length>=2){
+      const a0=start.pts.get(ids[0]),b0=start.pts.get(ids[1]),a1=pts.get(ids[0]),b1=pts.get(ids[1]);
+      if(a0&&b0&&a1&&b1){
+        const d0=dist(a0,b0),d1=dist(a1,b1);
+        scale=Math.min(6,Math.max(fitScale*0.5,start.scale*(d1/(d0||1))));
+        const m0=mid(a0,b0),m1=mid(a1,b1);
+        tx=start.tx+(m1.x-m0.x); ty=start.ty+(m1.y-m0.y); apply();
+      }
+    }
+  });
+  function up(e){ pts.delete(e.pointerId); if(pts.size<2) start={scale,tx,ty,pts:new Map(pts)}; }
+  view.addEventListener("pointerup",up); view.addEventListener("pointercancel",up); view.addEventListener("pointerleave",up);
+  view.addEventListener("wheel",e=>{
+    e.preventDefault(); const r=view.getBoundingClientRect(); const mx=e.clientX-r.left, my=e.clientY-r.top;
+    const old=scale; scale=Math.min(6,Math.max(fitScale*0.5,scale*(e.deltaY<0?1.1:0.9)));
+    tx=mx-(mx-tx)*(scale/old); ty=my-(my-ty)*(scale/old); apply();
+  },{passive:false});
+  view.addEventListener("dblclick",()=>fit(lastW,lastH));
+  return { fit:(w,h)=>fit(w,h) };
+}
+function renderOverlay(){
+  const svg=$("dsvg"); if(!svg) return;
+  if(!assets||curPage==null){ svg.innerHTML=""; return; }
+  const segs=[];
+  rows.forEach(r=>{
+    const c=res[r.n];
+    if(c&&c.v==="OK"){
+      const net=assets.nets&&assets.nets[r.n];
+      const ps=net&&net[curPage];
+      if(ps) segs.push(...ps);
+    }
+  });
+  const img=$("dimg"); const W=img.naturalWidth||1, H=img.naturalHeight||1;
+  const sw=Math.max(2,W*0.0035);
+  svg.innerHTML=segs.map(s=>`<line x1="${s[0]*W}" y1="${s[1]*H}" x2="${s[2]*W}" y2="${s[3]*H}" stroke="#ff1493" stroke-width="${sw}" stroke-opacity="0.75" stroke-linecap="round"/>`).join("");
+}
+function renderTabs(r){
+  const same=String(r.fp)===String(r.tp);
+  $("dtabs").innerHTML= same? "" :
+   `<button data-w="from" class="${curWhich==='from'?'on':''}">FROM　図面p${r.fp}</button><button data-w="to" class="${curWhich==='to'?'on':''}">TO　図面p${r.tp}</button>`;
+  $("dtabs").querySelectorAll("button").forEach(b=>b.onclick=()=>setPage(b.dataset.w));
+}
+function setPage(which){
+  const r=pinnedN!=null?rows.find(x=>x.n===pinnedN):view[idx];
+  if(!r){ $("drawbox").hidden=true; return; }
+  if(r.n!==lastShownN){ which="from"; lastShownN=r.n; }
+  curWhich=which;
+  renderTabs(r);
+  if(!assets||!assets.pages){ $("drawbox").hidden=true; $("dmsg").textContent="図面の座標データがまだありません"; return; }
+  const pg=String(which==="from"?r.fp:r.tp);
+  const src=assets.pages[pg];
+  if(!src){ $("drawbox").hidden=true; $("dmsg").textContent="図面p"+pg+"の画像がありません"; return; }
+  $("drawbox").hidden=false; $("dmsg").textContent="";
+  curPage=pg;
+  const img=$("dimg");
+  if(img.src!==src){
+    img.onload=()=>{
+      const w=img.naturalWidth,h=img.naturalHeight,svg=$("dsvg");
+      svg.setAttribute("viewBox",`0 0 ${w} ${h}`); svg.setAttribute("width",w); svg.setAttribute("height",h);
+      zoomer.fit(w,h); renderOverlay();
+    };
+    img.src=src;
+  }else{ renderOverlay(); }
 }
 function applyRows(){
   $("ttl").textContent="同通チェック "+(title||"").replace(/^同通チェック_行き先表_?/,"");
@@ -203,7 +329,7 @@ function show(speak){
   let r;
   if(pinnedN!=null){ r=rows.find(x=>x.n===pinnedN); if(!r) pinnedN=null; }
   if(pinnedN==null) r=view[idx];
-  if(!r){ $("wire").textContent=rows.length?"🎉 該当なし":"—"; ["sig","fd","ft","fp","td","tt","tp","grpname","pos","status"].forEach(i=>$(i).textContent=""); $("note").hidden=true; $("rem").hidden=true; renderList(); return;}
+  if(!r){ $("wire").textContent=rows.length?"🎉 該当なし":"—"; ["sig","fd","ft","fp","td","tt","tp","grpname","pos","status"].forEach(i=>$(i).textContent=""); $("note").hidden=true; $("rem").hidden=true; $("drawbox").hidden=true; renderList(); return;}
   $("grpname").textContent=r.g; $("pos").textContent=pinnedN!=null?`通番 ${r.n} ／ 前の行を確認中（もう一度OK等を押すと先に進みます）`:`通番 ${r.n} ／ 表示中 ${idx+1}/${view.length}`;
   $("wire").textContent=r.w; $("sig").textContent=r.s;
   $("fd").textContent=r.fd; $("ft").textContent=r.ft; $("fp").textContent="図面p"+r.fp;
@@ -212,6 +338,7 @@ function show(speak){
   $("rem").hidden=!r.rem; $("rem").textContent="長さ・仕様："+r.rem;
   const c=res[r.n]; $("status").innerHTML=c?`<span class="s-${c.v}">記録: ${c.v}（${c.t}）</span>`:"";
   renderList();
+  if(zoomer) setPage(curWhich);
   if(speak&&$("auto").checked) say(speech(r));
 }
 function renderList(){
